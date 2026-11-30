@@ -1,213 +1,197 @@
 name: Release CI
 on:
   push:
-    tags: ['v*']
+    tags:
+      - 'v*'
+      - 'V*'
   workflow_dispatch:
 
 jobs:
-
-  x64_build:
+  build:
+    name: ${{ matrix.name }}
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x64_standard_build
+            sln: TrafficMonitor.sln
+            config: Release
+            platform: x64
+            exe_dir: Bin/x64/Release
+            dll_dir: Bin/x64/Release
+            pdb_dir: Bin/x64/Release
+            include_pawnio: true
+            pkg_suffix: x64
+            artifact_prefix: x64_standard
+          - name: x86_standard_build
+            sln: TrafficMonitor.sln
+            config: Release
+            platform: x86
+            exe_dir: Bin/Release
+            dll_dir: Bin/Release
+            pdb_dir: Bin/Release
+            include_pawnio: true
+            pkg_suffix: x86
+            artifact_prefix: x86_standard
+          - name: arm64ec_standard_build
+            sln: TrafficMonitor.sln
+            config: Release
+            platform: ARM64EC
+            exe_dir: Bin/ARM64EC/Release
+            dll_dir: Bin/x64/Release
+            pdb_dir: Bin/ARM64EC/Release
+            include_pawnio: true
+            pkg_suffix: arm64ec
+            artifact_prefix: arm64ec_standard
+          - name: x64_build
+            sln: TrafficMonitor_Lite.sln
+            config: Release (lite)
+            platform: x64
+            exe_dir: Bin/x64/Release (lite)
+            dll_dir: Bin/x64/Release (lite)
+            pdb_dir: Bin/x64/Release (lite)
+            include_pawnio: false
+            pkg_suffix: x64_Lite
+            artifact_prefix: x64
+          - name: x86_build
+            sln: TrafficMonitor_Lite.sln
+            config: Release (lite)
+            platform: x86
+            exe_dir: Bin/Release (lite)
+            dll_dir: Bin/Release (lite)
+            pdb_dir: Bin/Release (lite)
+            include_pawnio: false
+            pkg_suffix: x86_Lite
+            artifact_prefix: x86
+          - name: arm64ec_build
+            sln: TrafficMonitor_Lite.sln
+            config: Release (lite)
+            platform: ARM64EC
+            exe_dir: Bin/ARM64EC/Release (lite)
+            dll_dir: Bin/ARM64EC/Release (lite)
+            pdb_dir: Bin/ARM64EC/Release (lite)
+            include_pawnio: false
+            pkg_suffix: arm64ec_Lite
+            artifact_prefix: arm64EC
 
     steps:
-    - uses: actions/checkout@v3
-      
-    - name: Add msbuild to PATH
-      uses: microsoft/setup-msbuild@v2
-      
-    - name: Run msbuild
-      run: msbuild TrafficMonitor_Lite.sln -p:configuration="Release (lite)" -p:platform=x64 -p:platformToolset=v145
-      
-    - name: Get current time
-      uses: josStorer/get-current-time@v2.0.2
-      id: current-time
-      with:
-        format: YYYYMMDD_HHmmss
-        utcOffset: "+08:00"
-      
-    - name : Upload artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: x64_${{ steps.current-time.outputs.formattedTime }}_TrafficMonitor
-        path: |
-          Bin/x64/Release (lite)/TrafficMonitor.exe
-          Bin/x64/Release (lite)/*.dll
+      - uses: actions/checkout@v4
 
-    - name : Upload pdb files
-      uses: actions/upload-artifact@v4
-      with:
-        name: x64_${{ steps.current-time.outputs.formattedTime }}_pdb
-        path: Bin/x64/Release (lite)/*.pdb
+      - name: Add msbuild to PATH
+        uses: microsoft/setup-msbuild@v2
 
-  x86_build:
-    runs-on: windows-latest
+      - name: Run msbuild
+        run: msbuild "${{ matrix.sln }}" -p:configuration="${{ matrix.config }}" -p:platform="${{ matrix.platform }}" -p:platformToolset=v145
 
+      - name: Stage and package release archive
+        id: package
+        shell: pwsh
+        env:
+          EXE_DIR: ${{ matrix.exe_dir }}
+          DLL_DIR: ${{ matrix.dll_dir }}
+          INCLUDE_PAWNIO: ${{ matrix.include_pawnio }}
+          PKG_SUFFIX: ${{ matrix.pkg_suffix }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $timestamp = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString("yyyyMMdd_HHmmss")
+          "timestamp=$timestamp" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          $versionTag = if ($env:REF_TYPE -eq "tag") { $env:REF_NAME } else { $timestamp }
+          $stageRoot = Join-Path (Resolve-Path ".").Path "dist/stage"
+          $stage = Join-Path $stageRoot "TrafficMonitor"
+          $zipDir = Join-Path (Resolve-Path ".").Path "dist/zips"
+          New-Item -ItemType Directory -Force -Path "$stage/skins", "$stage/language", $zipDir | Out-Null
+
+          Copy-Item (Join-Path $env:EXE_DIR "TrafficMonitor.exe") "$stage/" -Force
+          Get-ChildItem -Path $env:DLL_DIR -Filter "*.dll" -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName "$stage/" -Force
+          }
+
+          Get-ChildItem "TrafficMonitor/skins" -Directory | Where-Object { $_.Name -ne "xml_test" } | ForEach-Object {
+            Copy-Item $_.FullName "$stage/skins/" -Recurse -Force
+          }
+          Copy-Item "TrafficMonitor/language/*.ini" "$stage/language/" -Force
+
+          if ($env:INCLUDE_PAWNIO -eq "true") {
+            foreach ($requiredDll in @("OpenHardwareMonitorApi.dll", "LibreHardwareMonitorLib.dll")) {
+              if (-not (Test-Path (Join-Path $stage $requiredDll))) {
+                throw "Missing required DLL in staged package: $requiredDll"
+              }
+            }
+            $pawnUrl = "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe"
+            $pawnPath = Join-Path $stage "PawnIO_setup.exe"
+            Invoke-WebRequest -Uri $pawnUrl -OutFile $pawnPath
+            $expectedHash = "1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032"
+            $actualHash = (Get-FileHash $pawnPath -Algorithm SHA256).Hash
+            if ($actualHash -ne $expectedHash) {
+              throw "PawnIO_setup.exe SHA256 mismatch: expected $expectedHash, got $actualHash"
+            }
+          }
+
+          $zipName = "TrafficMonitor_${versionTag}_${env:PKG_SUFFIX}.zip"
+          $zipPath = Join-Path $zipDir $zipName
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory(
+            $stageRoot,
+            $zipPath,
+            [System.IO.Compression.CompressionLevel]::Optimal,
+            $false,
+            [System.Text.Encoding]::UTF8
+          )
+          Write-Host "Created release archive: $zipPath"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_prefix }}_${{ steps.package.outputs.timestamp }}_TrafficMonitor
+          path: dist/stage/TrafficMonitor/
+
+      - name: Upload pdb files
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_prefix }}_${{ steps.package.outputs.timestamp }}_pdb
+          path: ${{ matrix.pdb_dir }}/*.pdb
+
+      - name: Upload release zip artifact
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-zip-${{ matrix.pkg_suffix }}
+          path: dist/zips/*.zip
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-    - uses: actions/checkout@v3
-      
-    - name: Add msbuild to PATH
-      uses: microsoft/setup-msbuild@v2
-      
-    - name: Run msbuild
-      run: msbuild TrafficMonitor_Lite.sln -p:configuration="Release (lite)" -p:platform=x86 -p:platformToolset=v145
-      
-    - name: Get current time
-      uses: josStorer/get-current-time@v2.0.2
-      id: current-time
-      with:
-        format: YYYYMMDD_HHmmss
-        utcOffset: "+08:00"
-      
-    - name : Upload artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: x86_${{ steps.current-time.outputs.formattedTime }}_TrafficMonitor
-        path: |
-          Bin/Release (lite)/TrafficMonitor.exe
-          Bin/Release (lite)/*.dll
-      
-    - name : Upload pdb files
-      uses: actions/upload-artifact@v4
-      with:
-        name: x86_${{ steps.current-time.outputs.formattedTime }}_pdb
-        path: Bin/Release (lite)/*.pdb
+      - name: Download all release zips
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-zip-*
+          merge-multiple: true
+          path: release-assets
 
-  arm64ec_build:
-    runs-on: windows-latest
+      - name: List release assets
+        run: ls -lh release-assets/
 
-    steps:
-    - uses: actions/checkout@v3
-      
-    - name: Add msbuild to PATH
-      uses: microsoft/setup-msbuild@v2
-      
-    - name: Run msbuild
-      run: msbuild TrafficMonitor_Lite.sln -p:configuration="Release (lite)" -p:platform=ARM64EC -p:platformToolset=v145
-      
-    - name: Get current time
-      uses: josStorer/get-current-time@v2.0.2
-      id: current-time
-      with:
-        format: YYYYMMDD_HHmmss
-        utcOffset: "+08:00"
-
-    # - name: Move dll file path 
-    #   run: mv Bin/x64/Release/*.dll  Bin/ARM64EC/Release/
-
-    - name : Upload artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: arm64EC_${{ steps.current-time.outputs.formattedTime }}_TrafficMonitor
-        path: |
-          Bin/ARM64EC/Release (lite)/TrafficMonitor.exe
-          Bin/ARM64EC/Release (lite)/*.dll
-
-    - name : Upload pdb files
-      uses: actions/upload-artifact@v4
-      with:
-        name: arm64EC_${{ steps.current-time.outputs.formattedTime }}_pdb
-        path: Bin/ARM64EC/Release (lite)/*.pdb
-
-  x64_standard_build:
-    runs-on: windows-latest
-
-    steps:
-    - uses: actions/checkout@v3
-
-    - name: Add msbuild to PATH
-      uses: microsoft/setup-msbuild@v2
-
-    - name: Run msbuild
-      run: msbuild TrafficMonitor.sln -p:configuration="Release" -p:platform=x64 -p:platformToolset=v145
-
-    - name: Stage complete x64 standard package (with PawnIO, skins, language)
-      shell: pwsh
-      run: |
-        $ErrorActionPreference = "Stop"
-        $stage = "dist/x64_standard"
-        New-Item -ItemType Directory -Force -Path "$stage/skins", "$stage/language" | Out-Null
-        Copy-Item "Bin/x64/Release/TrafficMonitor.exe" "$stage/" -Force
-        Copy-Item "Bin/x64/Release/*.dll" "$stage/" -Force
-        Get-ChildItem "TrafficMonitor/skins" -Directory | Where-Object { $_.Name -ne "xml_test" } | ForEach-Object {
-          Copy-Item $_.FullName "$stage/skins/" -Recurse -Force
-        }
-        Copy-Item "TrafficMonitor/language/*.ini" "$stage/language/" -Force
-        $pawnUrl = "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe"
-        $pawnPath = "$stage/PawnIO_setup.exe"
-        Invoke-WebRequest -Uri $pawnUrl -OutFile $pawnPath
-        $expectedHash = "1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032"
-        $actualHash = (Get-FileHash $pawnPath -Algorithm SHA256).Hash
-        if ($actualHash -ne $expectedHash) {
-          throw "PawnIO_setup.exe SHA256 mismatch: expected $expectedHash, got $actualHash"
-        }
-
-    - name: Get current time
-      uses: josStorer/get-current-time@v2.0.2
-      id: current-time
-      with:
-        format: YYYYMMDD_HHmmss
-        utcOffset: "+08:00"
-
-    - name : Upload artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: x64_standard_${{ steps.current-time.outputs.formattedTime }}_TrafficMonitor
-        path: dist/x64_standard/
-
-    - name : Upload pdb files
-      uses: actions/upload-artifact@v4
-      with:
-        name: x64_standard_${{ steps.current-time.outputs.formattedTime }}_pdb
-        path: Bin/x64/Release/*.pdb
-
-  x86_standard_build:
-    runs-on: windows-latest
-
-    steps:
-    - uses: actions/checkout@v3
-
-    - name: Add msbuild to PATH
-      uses: microsoft/setup-msbuild@v2
-
-    - name: Run msbuild
-      run: msbuild TrafficMonitor.sln -p:configuration="Release" -p:platform=x86 -p:platformToolset=v145
-
-    - name: Stage complete x86 standard package (with PawnIO, skins, language)
-      shell: pwsh
-      run: |
-        $ErrorActionPreference = "Stop"
-        $stage = "dist/x86_standard"
-        New-Item -ItemType Directory -Force -Path "$stage/skins", "$stage/language" | Out-Null
-        Copy-Item "Bin/Release/TrafficMonitor.exe" "$stage/" -Force
-        Copy-Item "Bin/Release/*.dll" "$stage/" -Force
-        Get-ChildItem "TrafficMonitor/skins" -Directory | Where-Object { $_.Name -ne "xml_test" } | ForEach-Object {
-          Copy-Item $_.FullName "$stage/skins/" -Recurse -Force
-        }
-        Copy-Item "TrafficMonitor/language/*.ini" "$stage/language/" -Force
-        $pawnUrl = "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe"
-        $pawnPath = "$stage/PawnIO_setup.exe"
-        Invoke-WebRequest -Uri $pawnUrl -OutFile $pawnPath
-        $expectedHash = "1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032"
-        $actualHash = (Get-FileHash $pawnPath -Algorithm SHA256).Hash
-        if ($actualHash -ne $expectedHash) {
-          throw "PawnIO_setup.exe SHA256 mismatch: expected $expectedHash, got $actualHash"
-        }
-
-    - name: Get current time
-      uses: josStorer/get-current-time@v2.0.2
-      id: current-time
-      with:
-        format: YYYYMMDD_HHmmss
-        utcOffset: "+08:00"
-
-    - name : Upload artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: x86_standard_${{ steps.current-time.outputs.formattedTime }}_TrafficMonitor
-        path: dist/x86_standard/
-
-    - name : Upload pdb files
-      uses: actions/upload-artifact@v4
-      with:
-        name: x86_standard_${{ steps.current-time.outputs.formattedTime }}_pdb
-        path: Bin/Release/*.pdb
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/*.zip --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" release-assets/*.zip \
+              --repo "${{ github.repository }}" \
+              --title "$TAG" \
+              --generate-notes
+          fi
