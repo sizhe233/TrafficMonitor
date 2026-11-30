@@ -79,6 +79,7 @@ public:
     bool m_last_light_mode{};
     bool m_show_mouse_panetrate_tip{};  //是否显示开启“鼠标穿透”时的提示消息。
     bool m_show_dot_net_notinstalled_tip{};
+    bool m_show_pawnio_notinstalled_tip{};
 
     //bool m_is_windows10_fall_creator;
     CWinVersionHelper m_win_version;        //当前Windows的版本
@@ -151,6 +152,7 @@ public:
 
     void InitOpenHardwareLibInThread();     //开启一个后台线程初始化OpenHardwareMonitor
     void UpdateOpenHardwareMonitorEnableState();    //更新硬件监控的启用/禁用状态
+    void CheckAndPromptPawnIO(bool force_prompt = false); //检测PawnIO驱动是否安装并在需要时提示安装
 
     //void UpdateTaskbarWndMenu();      //更新任务栏窗口右键菜单
     bool IsForceShowNotifyIcon();       //是否需要强制显示通知区图标

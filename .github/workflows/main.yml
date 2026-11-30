@@ -107,3 +107,107 @@ jobs:
       with:
         name: arm64EC_${{ steps.current-time.outputs.formattedTime }}_pdb
         path: Bin/ARM64EC/Release (lite)/*.pdb
+
+  x64_standard_build:
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Add msbuild to PATH
+      uses: microsoft/setup-msbuild@v2
+
+    - name: Run msbuild
+      run: msbuild TrafficMonitor.sln -p:configuration="Release" -p:platform=x64 -p:platformToolset=v143
+
+    - name: Stage complete x64 standard package (with PawnIO, skins, language)
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = "Stop"
+        $stage = "dist/x64_standard"
+        New-Item -ItemType Directory -Force -Path "$stage/skins", "$stage/language" | Out-Null
+        Copy-Item "Bin/x64/Release/TrafficMonitor.exe" "$stage/" -Force
+        Copy-Item "Bin/x64/Release/*.dll" "$stage/" -Force
+        Get-ChildItem "TrafficMonitor/skins" -Directory | Where-Object { $_.Name -ne "xml_test" } | ForEach-Object {
+          Copy-Item $_.FullName "$stage/skins/" -Recurse -Force
+        }
+        Copy-Item "TrafficMonitor/language/*.ini" "$stage/language/" -Force
+        $pawnUrl = "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe"
+        $pawnPath = "$stage/PawnIO_setup.exe"
+        Invoke-WebRequest -Uri $pawnUrl -OutFile $pawnPath
+        $expectedHash = "1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032"
+        $actualHash = (Get-FileHash $pawnPath -Algorithm SHA256).Hash
+        if ($actualHash -ne $expectedHash) {
+          throw "PawnIO_setup.exe SHA256 mismatch: expected $expectedHash, got $actualHash"
+        }
+
+    - name: Get current time
+      uses: josStorer/get-current-time@v2.0.2
+      id: current-time
+      with:
+        format: YYYYMMDD_HHmmss
+        utcOffset: "+08:00"
+
+    - name : Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: x64_standard_${{ steps.current-time.outputs.formattedTime }}_TrafficMonitor
+        path: dist/x64_standard/
+
+    - name : Upload pdb files
+      uses: actions/upload-artifact@v4
+      with:
+        name: x64_standard_${{ steps.current-time.outputs.formattedTime }}_pdb
+        path: Bin/x64/Release/*.pdb
+
+  x86_standard_build:
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Add msbuild to PATH
+      uses: microsoft/setup-msbuild@v2
+
+    - name: Run msbuild
+      run: msbuild TrafficMonitor.sln -p:configuration="Release" -p:platform=x86 -p:platformToolset=v143
+
+    - name: Stage complete x86 standard package (with PawnIO, skins, language)
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = "Stop"
+        $stage = "dist/x86_standard"
+        New-Item -ItemType Directory -Force -Path "$stage/skins", "$stage/language" | Out-Null
+        Copy-Item "Bin/Release/TrafficMonitor.exe" "$stage/" -Force
+        Copy-Item "Bin/Release/*.dll" "$stage/" -Force
+        Get-ChildItem "TrafficMonitor/skins" -Directory | Where-Object { $_.Name -ne "xml_test" } | ForEach-Object {
+          Copy-Item $_.FullName "$stage/skins/" -Recurse -Force
+        }
+        Copy-Item "TrafficMonitor/language/*.ini" "$stage/language/" -Force
+        $pawnUrl = "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe"
+        $pawnPath = "$stage/PawnIO_setup.exe"
+        Invoke-WebRequest -Uri $pawnUrl -OutFile $pawnPath
+        $expectedHash = "1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032"
+        $actualHash = (Get-FileHash $pawnPath -Algorithm SHA256).Hash
+        if ($actualHash -ne $expectedHash) {
+          throw "PawnIO_setup.exe SHA256 mismatch: expected $expectedHash, got $actualHash"
+        }
+
+    - name: Get current time
+      uses: josStorer/get-current-time@v2.0.2
+      id: current-time
+      with:
+        format: YYYYMMDD_HHmmss
+        utcOffset: "+08:00"
+
+    - name : Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: x86_standard_${{ steps.current-time.outputs.formattedTime }}_TrafficMonitor
+        path: dist/x86_standard/
+
+    - name : Upload pdb files
+      uses: actions/upload-artifact@v4
+      with:
+        name: x86_standard_${{ steps.current-time.outputs.formattedTime }}_pdb
+        path: Bin/Release/*.pdb

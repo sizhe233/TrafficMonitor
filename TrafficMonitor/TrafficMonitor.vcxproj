@@ -1041,6 +1041,14 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <Target Name="CopyOpenHardwareMonitorOutputsForArm64EC" AfterTargets="Build" Condition="'$(Platform)'=='ARM64EC' And ('$(Configuration)'=='Debug' Or '$(Configuration)'=='Release')">
+    <ItemGroup>
+      <OhmArm64EcDlls Include="$(SolutionDir)Bin\x64\$(Configuration)\OpenHardwareMonitorApi.dll" />
+      <OhmArm64EcDlls Include="$(SolutionDir)Bin\x64\$(Configuration)\LibreHardwareMonitorLib.dll" />
+      <OhmArm64EcDlls Include="$(SolutionDir)OpenHardwareMonitorApi\LibreHardwareMonitor\common\*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(OhmArm64EcDlls)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
   <ProjectExtensions>
     <VisualStudio>
       <UserProperties RESOURCE_FILE="TrafficMonitor.rc" />

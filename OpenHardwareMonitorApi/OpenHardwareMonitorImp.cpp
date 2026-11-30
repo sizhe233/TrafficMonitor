@@ -127,19 +127,22 @@ namespace OpenHardwareMonitorApi
     }
 
     bool COpenHardwareMonitor::GetCPUFreq(IHardware^ hardware, float& freq) {
+        m_all_cpu_clock.clear();
         for (int i = 0; i < hardware->Sensors->Length; i++)
         {
-            if (hardware->Sensors[i]->SensorType == SensorType::Clock)
+            if (hardware->Sensors[i]->SensorType == SensorType::Clock && hardware->Sensors[i]->Value.HasValue)
             {
                 String^ name = hardware->Sensors[i]->Name;
                 if (name != L"Bus Speed")
-                    m_all_cpu_clock[ClrStringToStdWstring(name)] = Convert::ToDouble(hardware->Sensors[i]->Value);
+                    m_all_cpu_clock[ClrStringToStdWstring(name)] = hardware->Sensors[i]->Value.Value;
             }
         }
+        if (m_all_cpu_clock.empty())
+            return false;
         float sum{};
-        for (auto i : m_all_cpu_clock)
+        for (const auto& i : m_all_cpu_clock)
             sum += i.second;
-        freq = sum / m_all_cpu_clock.size() / 1000.0;
+        freq = sum / static_cast<float>(m_all_cpu_clock.size()) / 1000.0f;
         return true;
     }
 
@@ -147,12 +150,12 @@ namespace OpenHardwareMonitorApi
     {
         for (int i = 0; i < hardware->Sensors->Length; i++)
         {
-            if (hardware->Sensors[i]->SensorType == SensorType::Load)
+            if (hardware->Sensors[i]->SensorType == SensorType::Load && hardware->Sensors[i]->Value.HasValue)
             {
                 String^ name = hardware->Sensors[i]->Name;
                 if (name != L"CPU Total")
                 {
-                    cpu_usage = Convert::ToDouble(hardware->Sensors[i]->Value);
+                    cpu_usage = hardware->Sensors[i]->Value.Value;
                     return true;
                 }
             }
@@ -180,9 +183,9 @@ namespace OpenHardwareMonitorApi
         for (int i = 0; i < hardware->Sensors->Length; i++)
         {
             //找到温度传感器
-            if (hardware->Sensors[i]->SensorType == SensorType::Temperature)
+            if (hardware->Sensors[i]->SensorType == SensorType::Temperature && hardware->Sensors[i]->Value.HasValue)
             {
-                float cur_temperture = Convert::ToDouble(hardware->Sensors[i]->Value);
+                float cur_temperture = hardware->Sensors[i]->Value.Value;
                 all_temperature.push_back(cur_temperture);
                 if (hardware->Sensors[i]->Name == temperature_name) //如果找到了名称为temperature_name的温度传感器，则将温度保存到core_temperature里
                     core_temperature = cur_temperture;
@@ -199,7 +202,7 @@ namespace OpenHardwareMonitorApi
             float sum{};
             for (auto i : all_temperature)
                 sum += i;
-            temperature = sum / all_temperature.size();
+            temperature = sum / static_cast<float>(all_temperature.size());
             return true;
         }
         //如果没有找到温度传感器，则在SubHardware中寻找
@@ -218,11 +221,11 @@ namespace OpenHardwareMonitorApi
         for (int i = 0; i < hardware->Sensors->Length; i++)
         {
             //找到温度传感器
-            if (hardware->Sensors[i]->SensorType == SensorType::Temperature)
+            if (hardware->Sensors[i]->SensorType == SensorType::Temperature && hardware->Sensors[i]->Value.HasValue)
             {
                 String^ name = hardware->Sensors[i]->Name;
                 //保存每个CPU传感器的温度
-                m_all_cpu_temperature[ClrStringToStdWstring(name)] = Convert::ToDouble(hardware->Sensors[i]->Value);
+                m_all_cpu_temperature[ClrStringToStdWstring(name)] = hardware->Sensors[i]->Value.Value;
             }
         }
         //计算平均温度
@@ -231,7 +234,7 @@ namespace OpenHardwareMonitorApi
             float sum{};
             for (const auto& item : m_all_cpu_temperature)
                 sum += item.second;
-            temperature = sum / m_all_cpu_temperature.size();
+            temperature = sum / static_cast<float>(m_all_cpu_temperature.size());
         }
         return temperature > 0;
     }
@@ -239,12 +242,14 @@ namespace OpenHardwareMonitorApi
     bool COpenHardwareMonitor::GetGpuUsage(IHardware^ hardware, float& gpu_usage)
     {
         float usage_max = 0;
+        bool found = false;
         for (int i = 0; i < hardware->Sensors->Length; i++)
         {
             //找到负载
-            if (hardware->Sensors[i]->SensorType == SensorType::Load)
+            if (hardware->Sensors[i]->SensorType == SensorType::Load && hardware->Sensors[i]->Value.HasValue)
             {
-                float cur_gpu_usage = Convert::ToDouble(hardware->Sensors[i]->Value);
+                found = true;
+                float cur_gpu_usage = hardware->Sensors[i]->Value.Value;
                 if (hardware->Sensors[i]->Name == L"GPU Core")
                 {
                     gpu_usage = cur_gpu_usage;
@@ -256,8 +261,12 @@ namespace OpenHardwareMonitorApi
                     usage_max = cur_gpu_usage;
             }
         }
-        gpu_usage = usage_max;
-        return true;
+        if (found)
+        {
+            gpu_usage = usage_max;
+            return true;
+        }
+        return false;
     }
 
     bool COpenHardwareMonitor::GetHddUsage(IHardware^ hardware, float& hdd_usage)
@@ -265,11 +274,11 @@ namespace OpenHardwareMonitorApi
         for (int i = 0; i < hardware->Sensors->Length; i++)
         {
             //找到负载
-            if (hardware->Sensors[i]->SensorType == SensorType::Load)
+            if (hardware->Sensors[i]->SensorType == SensorType::Load && hardware->Sensors[i]->Value.HasValue)
             {
                 if (hardware->Sensors[i]->Name == L"Total Activity")
                 {
-                    hdd_usage = Convert::ToDouble(hardware->Sensors[i]->Value);
+                    hdd_usage = hardware->Sensors[i]->Value.Value;
                     return true;
                 }
             }
@@ -419,7 +428,12 @@ namespace OpenHardwareMonitorApi
 
     void MonitorGlobal::UnInit()
     {
-        computer->Close();
+        if (computer != nullptr)
+        {
+            computer->Close();
+            computer = nullptr;
+        }
+        updateVisitor = nullptr;
     }
 
 }

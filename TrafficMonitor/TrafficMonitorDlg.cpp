@@ -852,6 +852,7 @@ void CTrafficMonitorDlg::ApplySettings(COptionsDlg& optionsDlg)
         }
         else if (IsTemperatureNeeded())
         {
+            theApp.CheckAndPromptPawnIO(true);
             theApp.InitOpenHardwareLibInThread();
         }
         //更新任务栏窗口右键菜单

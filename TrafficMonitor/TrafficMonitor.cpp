@@ -285,6 +285,7 @@ void CTrafficMonitorApp::LoadConfig()
     m_last_light_mode = ini.GetBool(L"other", L"last_light_mode", CWindowsSettingHelper::IsWindows10LightTheme());
     m_show_mouse_panetrate_tip = ini.GetBool(L"other", L"show_mouse_panetrate_tip", true);
     m_show_dot_net_notinstalled_tip = ini.GetBool(L"other", L"show_dot_net_notinstalled_tip", true);
+    m_show_pawnio_notinstalled_tip = ini.GetBool(L"other", L"show_pawnio_notinstalled_tip", true);
 }
 
 void CTrafficMonitorApp::SaveConfig()
@@ -438,6 +439,7 @@ void CTrafficMonitorApp::SaveConfig()
     ini.WriteBool(_T("other"), _T("last_light_mode"), m_last_light_mode);
     ini.WriteBool(_T("other"), _T("show_mouse_panetrate_tip"), m_show_mouse_panetrate_tip);
     ini.WriteBool(_T("other"), _T("show_dot_net_notinstalled_tip"), m_show_dot_net_notinstalled_tip);
+    ini.WriteBool(_T("other"), _T("show_pawnio_notinstalled_tip"), m_show_pawnio_notinstalled_tip);
 
     ini.WriteString(L"config", L"plugin_disabled", m_cfg_data.plugin_disabled.ToString());
 
@@ -1070,8 +1072,8 @@ BOOL CTrafficMonitorApp::InitInstance()
     }
 
 #ifndef WITHOUT_TEMPERATURE
-    //检测是否安装.net framework 4.5
-    if (!CWindowsSettingHelper::IsDotNetFramework4Point5Installed())
+    //检测是否安装.net framework 4.7.2
+    if (!CWindowsSettingHelper::IsDotNetFramework4Point7Point2Installed())
     {
         if (theApp.m_show_dot_net_notinstalled_tip)
         {
@@ -1088,6 +1090,8 @@ BOOL CTrafficMonitorApp::InitInstance()
         if (theApp.m_general_data.IsHardwareEnable(HI_CPU) || theApp.m_general_data.IsHardwareEnable(HI_GPU)
             || theApp.m_general_data.IsHardwareEnable(HI_HDD) || theApp.m_general_data.IsHardwareEnable(HI_MBD))
         {
+            //检测PawnIO驱动是否安装（需在初始化LibreHardwareMonitor前完成，以便安装后立即生效）
+            CheckAndPromptPawnIO(false);
             //启动初始化OpenHardwareMonitor的线程。由于OpenHardwareMonitor初始化需要一定的时间，为了防止启动时程序卡顿，将其放到后台线程中处理
             InitOpenHardwareLibInThread();
         }
@@ -1154,6 +1158,58 @@ void CTrafficMonitorApp::UpdateOpenHardwareMonitorEnableState()
         m_pMonitor->SetHddEnable(m_general_data.IsHardwareEnable(HI_HDD));
         m_pMonitor->SetMainboardEnable(m_general_data.IsHardwareEnable(HI_MBD));
     }
+#endif
+}
+
+void CTrafficMonitorApp::CheckAndPromptPawnIO(bool force_prompt)
+{
+#ifndef WITHOUT_TEMPERATURE
+    if (CWindowsSettingHelper::IsPawnIOInstalled(2, 0))
+        return;
+    if (!force_prompt && !m_show_pawnio_notinstalled_tip)
+        return;
+
+    wstring setup_path = m_module_dir + L"PawnIO_setup.exe";
+    if (CCommon::FileExist(setup_path.c_str()))
+    {
+        int rtn = AfxMessageBox(CCommon::LoadText(IDS_PAWNIO_INSTALL_LOCAL_TIP), MB_YESNOCANCEL | MB_ICONWARNING);
+        if (rtn == IDYES)
+        {
+            SHELLEXECUTEINFOW sei{};
+            sei.cbSize = sizeof(sei);
+            sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+            sei.lpVerb = L"open";
+            sei.lpFile = setup_path.c_str();
+            sei.lpParameters = L"-install";
+            sei.lpDirectory = m_module_dir.c_str();
+            sei.nShow = SW_SHOWNORMAL;
+            if (ShellExecuteExW(&sei) && sei.hProcess != NULL)
+            {
+                WaitForSingleObject(sei.hProcess, INFINITE);
+                CloseHandle(sei.hProcess);
+            }
+        }
+        else if (rtn == IDCANCEL)
+        {
+            m_show_pawnio_notinstalled_tip = false;
+            SaveConfig();
+        }
+    }
+    else
+    {
+        int rtn = AfxMessageBox(CCommon::LoadText(IDS_PAWNIO_DOWNLOAD_TIP), MB_YESNOCANCEL | MB_ICONWARNING);
+        if (rtn == IDYES)
+        {
+            ShellExecute(NULL, _T("open"), _T("https://pawnio.eu/"), NULL, NULL, SW_SHOW);
+        }
+        else if (rtn == IDCANCEL)
+        {
+            m_show_pawnio_notinstalled_tip = false;
+            SaveConfig();
+        }
+    }
+#else
+    UNREFERENCED_PARAMETER(force_prompt);
 #endif
 }
 

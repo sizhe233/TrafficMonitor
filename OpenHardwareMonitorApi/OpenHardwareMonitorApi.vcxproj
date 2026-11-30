@@ -196,8 +196,13 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <Reference Include="LibreHardwareMonitorLib">
-      <HintPath>LibreHardwareMonitorLib.dll</HintPath>
+    <Reference Include="LibreHardwareMonitorLib" Condition="'$(Platform)'=='Win32'">
+      <HintPath>LibreHardwareMonitor\Win32\LibreHardwareMonitorLib.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="LibreHardwareMonitorLib" Condition="'$(Platform)'=='x64' Or '$(Platform)'=='ARM64EC'">
+      <HintPath>LibreHardwareMonitor\x64\LibreHardwareMonitorLib.dll</HintPath>
+      <Private>true</Private>
     </Reference>
     <Reference Include="System" />
     <Reference Include="System.Data" />
@@ -232,4 +237,12 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <Target Name="CopyLibreHardwareMonitorDependencies" AfterTargets="Build">
+    <ItemGroup>
+      <LhmPlatformDll Include="$(ProjectDir)LibreHardwareMonitor\Win32\LibreHardwareMonitorLib.dll" Condition="'$(Platform)'=='Win32'" />
+      <LhmPlatformDll Include="$(ProjectDir)LibreHardwareMonitor\x64\LibreHardwareMonitorLib.dll" Condition="'$(Platform)'=='x64' Or '$(Platform)'=='ARM64EC'" />
+      <LhmCommonDlls Include="$(ProjectDir)LibreHardwareMonitor\common\*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LhmPlatformDll);@(LhmCommonDlls)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
