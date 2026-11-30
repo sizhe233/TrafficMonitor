@@ -103,31 +103,37 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>true</LinkIncremental>
     <IncludePath>$(ProjectDir)..\include;$(IncludePath)</IncludePath>
+    <ReferencePath>$(ProjectDir)LibreHardwareMonitor\Win32;$(ProjectDir)LibreHardwareMonitor\common;$(ReferencePath)</ReferencePath>
     <OutDir>$(SolutionDir)Bin\$(Configuration)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <LinkIncremental>true</LinkIncremental>
     <IncludePath>$(ProjectDir)..\include;$(IncludePath)</IncludePath>
+    <ReferencePath>$(ProjectDir)LibreHardwareMonitor\x64;$(ProjectDir)LibreHardwareMonitor\common;$(ReferencePath)</ReferencePath>
     <OutDir>$(SolutionDir)Bin\$(Platform)\$(Configuration)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">
     <LinkIncremental>true</LinkIncremental>
     <IncludePath>$(ProjectDir)..\include;$(IncludePath)</IncludePath>
+    <ReferencePath>$(ProjectDir)LibreHardwareMonitor\x64;$(ProjectDir)LibreHardwareMonitor\common;$(ReferencePath)</ReferencePath>
     <OutDir>$(SolutionDir)Bin\$(Platform)\$(Configuration)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <LinkIncremental>false</LinkIncremental>
     <IncludePath>$(ProjectDir)..\include;$(IncludePath)</IncludePath>
+    <ReferencePath>$(ProjectDir)LibreHardwareMonitor\Win32;$(ProjectDir)LibreHardwareMonitor\common;$(ReferencePath)</ReferencePath>
     <OutDir>$(SolutionDir)Bin\$(Configuration)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <LinkIncremental>false</LinkIncremental>
     <IncludePath>$(ProjectDir)..\include;$(IncludePath)</IncludePath>
+    <ReferencePath>$(ProjectDir)LibreHardwareMonitor\x64;$(ProjectDir)LibreHardwareMonitor\common;$(ReferencePath)</ReferencePath>
     <OutDir>$(SolutionDir)Bin\$(Platform)\$(Configuration)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">
     <LinkIncremental>false</LinkIncremental>
     <IncludePath>$(ProjectDir)..\include;$(IncludePath)</IncludePath>
+    <ReferencePath>$(ProjectDir)LibreHardwareMonitor\x64;$(ProjectDir)LibreHardwareMonitor\common;$(ReferencePath)</ReferencePath>
     <OutDir>$(SolutionDir)Bin\$(Platform)\$(Configuration)\</OutDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
@@ -243,6 +249,6 @@
       <LhmPlatformDll Include="$(ProjectDir)LibreHardwareMonitor\x64\LibreHardwareMonitorLib.dll" Condition="'$(Platform)'=='x64' Or '$(Platform)'=='ARM64EC'" />
       <LhmCommonDlls Include="$(ProjectDir)LibreHardwareMonitor\common\*.dll" />
     </ItemGroup>
-    <Copy SourceFiles="@(LhmPlatformDll);@(LhmCommonDlls)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LhmPlatformDll);@(LhmCommonDlls)" DestinationFolder="$(OutDir)" OverwriteReadOnlyFiles="true" />
   </Target>
 </Project>

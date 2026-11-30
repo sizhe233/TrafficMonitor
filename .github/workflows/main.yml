@@ -7,7 +7,7 @@ on:
 jobs:
 
   x64_build:
-    runs-on: windows-2025
+    runs-on: windows-latest
 
     steps:
     - uses: actions/checkout@v3
@@ -16,7 +16,7 @@ jobs:
       uses: microsoft/setup-msbuild@v2
       
     - name: Run msbuild
-      run: msbuild TrafficMonitor_Lite.sln -p:configuration="Release (lite)" -p:platform=x64 -p:platformToolset=v143
+      run: msbuild TrafficMonitor_Lite.sln -p:configuration="Release (lite)" -p:platform=x64 -p:platformToolset=v145
       
     - name: Get current time
       uses: josStorer/get-current-time@v2.0.2
@@ -40,7 +40,7 @@ jobs:
         path: Bin/x64/Release (lite)/*.pdb
 
   x86_build:
-    runs-on: windows-2025
+    runs-on: windows-latest
 
     steps:
     - uses: actions/checkout@v3
@@ -49,7 +49,7 @@ jobs:
       uses: microsoft/setup-msbuild@v2
       
     - name: Run msbuild
-      run: msbuild TrafficMonitor_Lite.sln -p:configuration="Release (lite)" -p:platform=x86 -p:platformToolset=v143
+      run: msbuild TrafficMonitor_Lite.sln -p:configuration="Release (lite)" -p:platform=x86 -p:platformToolset=v145
       
     - name: Get current time
       uses: josStorer/get-current-time@v2.0.2
@@ -73,7 +73,7 @@ jobs:
         path: Bin/Release (lite)/*.pdb
 
   arm64ec_build:
-    runs-on: windows-2025
+    runs-on: windows-latest
 
     steps:
     - uses: actions/checkout@v3
@@ -82,7 +82,7 @@ jobs:
       uses: microsoft/setup-msbuild@v2
       
     - name: Run msbuild
-      run: msbuild TrafficMonitor_Lite.sln -p:configuration="Release (lite)" -p:platform=ARM64EC -p:platformToolset=v143
+      run: msbuild TrafficMonitor_Lite.sln -p:configuration="Release (lite)" -p:platform=ARM64EC -p:platformToolset=v145
       
     - name: Get current time
       uses: josStorer/get-current-time@v2.0.2
@@ -109,7 +109,7 @@ jobs:
         path: Bin/ARM64EC/Release (lite)/*.pdb
 
   x64_standard_build:
-    runs-on: windows-2025
+    runs-on: windows-latest
 
     steps:
     - uses: actions/checkout@v3
@@ -118,7 +118,7 @@ jobs:
       uses: microsoft/setup-msbuild@v2
 
     - name: Run msbuild
-      run: msbuild TrafficMonitor.sln -p:configuration="Release" -p:platform=x64 -p:platformToolset=v143
+      run: msbuild TrafficMonitor.sln -p:configuration="Release" -p:platform=x64 -p:platformToolset=v145
 
     - name: Stage complete x64 standard package (with PawnIO, skins, language)
       shell: pwsh
@@ -161,7 +161,7 @@ jobs:
         path: Bin/x64/Release/*.pdb
 
   x86_standard_build:
-    runs-on: windows-2025
+    runs-on: windows-latest
 
     steps:
     - uses: actions/checkout@v3
@@ -170,7 +170,7 @@ jobs:
       uses: microsoft/setup-msbuild@v2
 
     - name: Run msbuild
-      run: msbuild TrafficMonitor.sln -p:configuration="Release" -p:platform=x86 -p:platformToolset=v143
+      run: msbuild TrafficMonitor.sln -p:configuration="Release" -p:platform=x86 -p:platformToolset=v145
 
     - name: Stage complete x86 standard package (with PawnIO, skins, language)
       shell: pwsh
